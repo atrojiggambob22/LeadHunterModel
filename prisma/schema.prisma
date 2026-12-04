@@ -1,0 +1,175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadStatus {
+  NOT_CONTACTED
+  CONTACTED
+  WAITING
+  REPLIED
+  MEETING_SCHEDULED
+  PROPOSAL_SENT
+  WON
+  LOST
+}
+
+enum LeadPriority {
+  EXCELLENT
+  HIGH
+  GOOD
+  LOW
+  SKIP
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String?
+  email          String?   @unique
+  emailVerified  DateTime?
+  image          String?
+  passwordHash   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  accounts  Account[]
+  sessions  Session[]
+  leads     Lead[]
+  templates OutreachTemplate[]
+}
+
+model Lead {
+  id             String     @id @default(cuid())
+  userId         String
+  businessName   String
+  category       String?
+  address        String?
+  phone          String?
+  email          String?
+  website        String?
+  facebookPage   String?
+  instagram      String?
+  linkedIn       String?
+  googleRating   Float?
+  reviewCount    Int?
+  businessStatus String?
+  openingHours   String?
+  lastReviewDate DateTime?
+  hasWebsite     Boolean    @default(false)
+  opportunityScore Int?     @default(0)
+  priority       LeadPriority? @default(GOOD)
+  status         LeadStatus @default(NOT_CONTACTED)
+  isFavorited    Boolean    @default(false)
+  isArchived     Boolean    @default(false)
+  notes          String?    @db.Text
+  tags           String?    @db.Text
+  source         String?    @default("search")
+  country        String?
+  state          String?
+  city           String?
+  keywords       String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  websiteAnalysis  WebsiteAnalysis?
+  outreachMessages OutreachMessage[]
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, opportunityScore])
+}
+
+model WebsiteAnalysis {
+  id                    String   @id @default(cuid())
+  leadId                String   @unique
+  hasSSL                Boolean  @default(false)
+  isMobileResponsive    Boolean  @default(false)
+  performanceScore      Int?     @default(0)
+  loadingSpeed          Float?   @default(0)
+  brokenLinksCount      Int?     @default(0)
+  seoScore              Int?     @default(0)
+  accessibilityScore    Int?     @default(0)
+  hasContactForm        Boolean  @default(false)
+  modernUIDesign        Boolean  @default(false)
+  visualFreshness       Int?     @default(0)
+  estimatedDesignEra    String?  @default("")
+  qualityScore          Int?     @default(0)
+  needsWebsite          Boolean  @default(true)
+  aiSummary             String?  @db.Text
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model OutreachMessage {
+  id           String   @id @default(cuid())
+  leadId       String
+  userId       String
+  type         String   // email, whatsapp, facebook, linkedin
+  content      String   @db.Text
+  tone         String   @default("professional")
+  status       String   @default("draft") // draft, sent, opened, replied
+  sentAt       DateTime?
+  openedAt     DateTime?
+  repliedAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model OutreachTemplate {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  type      String   // email, whatsapp, facebook, linkedin
+  tone      String   @default("professional")
+  content   String   @db.Text
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
